@@ -1,0 +1,35 @@
+{
+  "name": "admin-detail-export",
+  "version": "0.1.0",
+  "description": "后台详情导出台 — export fields hidden in admin detail dialogs to Excel using a Chrome/Edge session the operator already logged into.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "admin-detail-export": "./bin/ade.js",
+    "ade": "./bin/ade.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node bin/ade.js",
+    "wizard": "node bin/ade.js wizard",
+    "demo": "node bin/ade.js demo",
+    "fixture": "node fixture/server.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "keywords": [
+    "excel",
+    "export",
+    "admin",
+    "cdp",
+    "chrome",
+    "edge",
+    "detail-dialog",
+    "office"
+  ],
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "playwright-core": "^1.49.1"
+  }
+}

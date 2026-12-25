@@ -1,0 +1,17 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local export output and resume state
+*.xlsx
+*.failures.json
+*.progress.json
+admin-detail-export-output/
+.ade-profile/
+.ade-chrome-profile/
+
+# Test leftovers
+tmp/
+coverage/
+.chrome-test-profile/

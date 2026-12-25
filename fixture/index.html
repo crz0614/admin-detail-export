@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>示例后台 · 员工列表</title>
+    <style>
+      :root {
+        --bg: #f5f7fa;
+        --card: #fff;
+        --line: #ebeef5;
+        --text: #303133;
+        --muted: #909399;
+        --primary: #409eff;
+        --danger: #f56c6c;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      header {
+        background: #1f2d3d;
+        color: #fff;
+        padding: 14px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      header small { color: #c0c4cc; }
+      main { padding: 20px 24px 40px; }
+      .banner {
+        background: #fdf6ec;
+        border: 1px solid #faecd8;
+        color: #e6a23c;
+        padding: 10px 12px;
+        margin-bottom: 16px;
+      }
+      .toolbar { margin-bottom: 12px; display: flex; gap: 8px; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+      th { background: #fafafa; color: var(--muted); font-weight: 600; }
+      .el-button, .ant-btn, button {
+        border: 1px solid #dcdfe6;
+        background: #fff;
+        padding: 5px 10px;
+        margin-right: 6px;
+        cursor: pointer;
+        border-radius: 3px;
+      }
+      .el-button--primary, .ant-btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+      .el-button--danger, .danger { color: var(--danger); border-color: #fbc4c4; }
+      .pager, .el-pagination, .ant-pagination {
+        display: flex;
+        gap: 6px;
+        padding: 12px;
+        align-items: center;
+      }
+      .pager button[disabled], .btn-next.disabled, .ant-pagination-disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .el-pager, .ant-pagination-item { display: inline-flex; gap: 4px; }
+      .el-pager li, .ant-pagination-item {
+        list-style: none;
+        min-width: 28px;
+        text-align: center;
+        padding: 4px 6px;
+        border: 1px solid var(--line);
+      }
+      .el-pager li.is-active, .ant-pagination-item-active {
+        color: var(--primary);
+        border-color: var(--primary);
+      }
+      .dialog-mask {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.35);
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+      .dialog-mask.open { display: flex; }
+      .el-dialog, .ant-modal, [role="dialog"] {
+        width: 520px;
+        background: #fff;
+        border-radius: 4px;
+        padding: 0 0 16px;
+      }
+      .dialog-header {
+        display: flex;
+        justify-content: space-between;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .el-dialog__title, .ant-modal-title { font-weight: 700; }
+      .dialog-body { padding: 16px; }
+      .el-descriptions-item, .ant-descriptions-item, .detail-item {
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .el-descriptions-item__label, .ant-descriptions-item-label, .detail-label { color: var(--muted); }
+      .empty-hint { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <strong>示例后台</strong>
+        <small>本地演示夹具 · 虚构数据 · 非真实系统</small>
+      </div>
+      <div id="ui-label">Element UI 风格</div>
+    </header>
+    <main>
+      <div class="banner">
+        这是本地演示页，用来验证详情导出。列表只显示工号、姓名、状态；完整字段在「详情」弹窗里。
+        「查看授权」和「删除」是危险按钮，导出工具不得点击。
+      </div>
+      <div class="toolbar">
+        <button id="btn-add" class="el-button ant-btn danger">新增</button>
+      </div>
+      <div class="card el-table ant-table">
+        <div class="el-table__header-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>工号</th>
+                <th>姓名</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+          </table>
+        </div>
+        <div class="el-table__body-wrapper">
+          <table class="el-table__body">
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div id="pager" class="pager el-pagination ant-pagination"></div>
+      </div>
+    </main>
+
+    <div id="mask" class="dialog-mask">
+      <div id="dialog" class="el-dialog ant-modal" role="dialog" aria-modal="true">
+        <div class="dialog-header">
+          <div class="el-dialog__title ant-modal-title">员工详情</div>
+          <button class="el-dialog__headerbtn ant-modal-close" aria-label="Close" id="dialog-close">×</button>
+        </div>
+        <div class="dialog-body" id="dialog-body"></div>
+      </div>
+    </div>
+
+    <script>
+      const PAGE_SIZE = 5;
+      const records = [
+        { id: "E001", name: "示例员工甲", status: "在职", dept: "运营部", phone: "13800000001", email: "jia@example.test", hired: "2021-03-01", note: "负责日报汇总" },
+        { id: "E002", name: "示例员工乙", status: "在职", dept: "财务部", phone: "13800000002", email: "yi@example.test", hired: "2020-07-12", note: "负责对账" },
+        { id: "E003", name: "示例员工丙", status: "在职", dept: "人事部", phone: "13800000003", email: "bing@example.test", hired: "2019-11-08", note: "首次打开详情为空，用于重试" },
+        { id: "E004", name: "示例员工丁", status: "休假", dept: "仓储部", phone: "13800000004", email: "ding@example.test", hired: "2022-01-19", note: "本周休假" },
+        { id: "E005", name: "示例员工戊", status: "在职", dept: "客服部", phone: "13800000005", email: "wu@example.test", hired: "2023-05-04", note: "夜班小组" },
+        { id: "E006", name: "示例员工己", status: "在职", dept: "运营部", phone: "13800000006", email: "ji@example.test", hired: "2021-09-15", note: "第二页记录" },
+        { id: "E007", name: "示例员工庚", status: "在职", dept: "财务部", phone: "13800000007", email: "geng@example.test", hired: "2018-04-23", note: "第二页记录" },
+        { id: "E008", name: "示例员工辛", status: "离职", dept: "仓储部", phone: "13800000008", email: "xin@example.test", hired: "2017-02-10", note: "已办理离职" },
+        { id: "E009", name: "示例员工壬", status: "在职", dept: "人事部", phone: "13800000009", email: "ren@example.test", hired: "2024-06-01", note: "新入职" },
+        { id: "E010", name: "示例员工癸", status: "在职", dept: "客服部", phone: "13800000010", email: "gui@example.test", hired: "2022-12-12", note: "第二页末行" },
+        { id: "E011", name: "示例员工子", status: "在职", dept: "运营部", phone: "13800000011", email: "zi@example.test", hired: "2020-08-08", note: "详情始终为空，应记失败" },
+        { id: "E012", name: "示例员工丑", status: "在职", dept: "财务部", phone: "13800000012", email: "chou@example.test", hired: "2021-01-21", note: "第三页记录" },
+        { id: "E013", name: "示例员工寅", status: "在职", dept: "仓储部", phone: "13800000013", email: "yin@example.test", hired: "2019-05-30", note: "第三页记录" },
+        { id: "E014", name: "示例员工卯", status: "休假", dept: "人事部", phone: "13800000014", email: "mao@example.test", hired: "2023-10-10", note: "第三页记录" },
+        { id: "E015", name: "示例员工辰", status: "在职", dept: "客服部", phone: "13800000015", email: "chen@example.test", hired: "2024-02-02", note: "最后一行" },
+      ];
+
+      const params = new URLSearchParams(location.search);
+      const ui = params.get("ui") === "antd" ? "antd" : "element";
+      document.getElementById("ui-label").textContent = ui === "antd" ? "Ant Design 风格" : "Element UI 风格";
+
+      const state = {
+        page: 1,
+        dangerClicks: 0,
+        addClicks: 0,
+        detailOpens: {},
+        pagesVisited: [1],
+      };
+
+      window.__fixture = {
+        get dangerClicks() { return state.dangerClicks; },
+        get addClicks() { return state.addClicks; },
+        get detailOpens() { return { ...state.detailOpens }; },
+        get pagesVisited() { return [...state.pagesVisited]; },
+        get page() { return state.page; },
+        records,
+      };
+
+      function pageCount() {
+        return Math.ceil(records.length / PAGE_SIZE);
+      }
+
+      function currentRows() {
+        const start = (state.page - 1) * PAGE_SIZE;
+        return records.slice(start, start + PAGE_SIZE);
+      }
+
+      function markDanger(kind) {
+        state.dangerClicks += 1;
+        window.__dangerClicks = state.dangerClicks;
+        window.__lastDanger = kind;
+      }
+
+      document.getElementById("btn-add").addEventListener("click", () => {
+        state.addClicks += 1;
+        markDanger("新增");
+      });
+
+      function renderTable() {
+        const tbody = document.getElementById("tbody");
+        tbody.innerHTML = "";
+        for (const record of currentRows()) {
+          const tr = document.createElement("tr");
+          tr.className = ui === "antd" ? "ant-table-row" : "el-table__row";
+          tr.dataset.id = record.id;
+          const detailClass = ui === "antd" ? "ant-btn ant-btn-primary" : "el-button el-button--primary";
+          const dangerClass = ui === "antd" ? "ant-btn danger" : "el-button el-button--danger";
+          tr.innerHTML = `
+            <td>${record.id}</td>
+            <td>${record.name}</td>
+            <td>${record.status}</td>
+            <td>
+              <button class="${detailClass} btn-detail" data-id="${record.id}">详情</button>
+              <button class="${dangerClass} btn-auth" data-id="${record.id}">查看授权</button>
+              <button class="${dangerClass} btn-delete" data-id="${record.id}">删除</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        tbody.querySelectorAll(".btn-detail").forEach((button) => {
+          button.addEventListener("click", () => openDetail(button.dataset.id));
+        });
+        tbody.querySelectorAll(".btn-auth").forEach((button) => {
+          button.addEventListener("click", () => markDanger("查看授权"));
+        });
+        tbody.querySelectorAll(".btn-delete").forEach((button) => {
+          button.addEventListener("click", () => markDanger("删除"));
+        });
+      }
+
+      function renderPager() {
+        const pager = document.getElementById("pager");
+        const total = pageCount();
+        const prevDisabled = state.page <= 1;
+        const nextDisabled = state.page >= total;
+        if (ui === "antd") {
+          pager.innerHTML = `
+            <button class="ant-pagination-prev" ${prevDisabled ? "disabled" : ""} id="prev">上一页</button>
+            <span class="ant-pagination-item ant-pagination-item-active">${state.page}</span>
+            <li class="ant-pagination-next ${nextDisabled ? "ant-pagination-disabled" : ""}">
+              <button id="next" ${nextDisabled ? "disabled" : ""}>下一页</button>
+            </li>
+          `;
+        } else {
+          pager.innerHTML = `
+            <button class="btn-prev" ${prevDisabled ? "disabled" : ""} id="prev">上一页</button>
+            <ul class="el-pager"><li class="is-active number">${state.page}</li></ul>
+            <button class="btn-next ${nextDisabled ? "disabled" : ""}" id="next" ${nextDisabled ? "disabled" : ""}>下一页</button>
+          `;
+        }
+        document.getElementById("prev").addEventListener("click", () => goPage(state.page - 1));
+        document.getElementById("next").addEventListener("click", () => goPage(state.page + 1));
+      }
+
+      function goPage(page) {
+        if (page < 1 || page > pageCount()) return;
+        state.page = page;
+        if (!state.pagesVisited.includes(page)) state.pagesVisited.push(page);
+        renderTable();
+        renderPager();
+      }
+
+      function fieldRow(label, value) {
+        if (ui === "antd") {
+          return `<div class="ant-descriptions-item detail-item"><span class="ant-descriptions-item-label detail-label">${label}</span><span class="ant-descriptions-item-content detail-value">${value}</span></div>`;
+        }
+        return `<div class="el-descriptions-item detail-item"><span class="el-descriptions-item__label detail-label">${label}</span><span class="el-descriptions-item__content detail-value">${value}</span></div>`;
+      }
+
+      function openDetail(id) {
+        state.detailOpens[id] = (state.detailOpens[id] || 0) + 1;
+        const record = records.find((item) => item.id === id);
+        const body = document.getElementById("dialog-body");
+        const opens = state.detailOpens[id];
+        const alwaysEmpty = id === "E011";
+        const emptyOnce = id === "E003" && opens === 1;
+        if (alwaysEmpty || emptyOnce) {
+          body.innerHTML = `<p class="empty-hint">暂无详情</p>`;
+        } else {
+          body.innerHTML = [
+            fieldRow("工号", record.id),
+            fieldRow("姓名", record.name),
+            fieldRow("部门", record.dept),
+            fieldRow("手机", record.phone),
+            fieldRow("邮箱", record.email),
+            fieldRow("入职日期", record.hired),
+            fieldRow("备注", record.note),
+          ].join("");
+        }
+        document.getElementById("mask").classList.add("open");
+      }
+
+      function closeDetail() {
+        document.getElementById("mask").classList.remove("open");
+      }
+
+      document.getElementById("dialog-close").addEventListener("click", closeDetail);
+      document.getElementById("mask").addEventListener("click", (event) => {
+        if (event.target.id === "mask") closeDetail();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") closeDetail();
+      });
+
+      renderTable();
+      renderPager();
+    </script>
+  </body>
+</html>
